@@ -1,0 +1,32 @@
+# Binarios
+/gctx
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Pruebas y cobertura
+*.test
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+
+# Workspace de Go
+go.work
+go.work.sum
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Editores y sistema
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
