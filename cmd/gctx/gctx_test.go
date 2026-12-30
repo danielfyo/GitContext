@@ -70,7 +70,7 @@ func (e env) fails(dir, want, name string, args ...string) {
 	e.t.Helper()
 	out, err := e.run(dir, name, args...)
 	if err == nil || !strings.Contains(out, want) {
-		e.t.Fatalf("%s %v: se esperaba fallo con %q, err=%v\n%s", name, args, want, err, out)
+		e.t.Fatalf("%s %v: expected failure with %q, err=%v\n%s", name, args, want, err, out)
 	}
 }
 
@@ -81,45 +81,45 @@ func (e env) repo(rel string) string {
 }
 
 func (e env) profiles() {
-	e.must(e.home, "gctx", "add", "consultor", "--name", "Ana C", "--email", "ana@consultora.test", "--auth", "https", "--host", "github.com", "--login", "ana-c")
-	e.must(e.home, "gctx", "add", "cliente", "--name", "Ana X", "--email", "ana@cliente.test", "--auth", "ssh", "--host", "github.com", "--key", filepath.Join(e.home, "key"))
+	e.must(e.home, "gctx", "add", "consultant", "--name", "Ana C", "--email", "ana@consulting.test", "--auth", "https", "--host", "github.com", "--login", "ana-c")
+	e.must(e.home, "gctx", "add", "client", "--name", "Ana X", "--email", "ana@client.test", "--auth", "ssh", "--host", "github.com", "--key", filepath.Join(e.home, "key"))
 }
 
 func TestFolderRulesAndOverride(t *testing.T) {
 	e := newEnv(t)
 	e.profiles()
-	if err := os.MkdirAll(filepath.Join(e.home, "work", "cliente"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(e.home, "work", "client"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	e.must(e.home, "gctx", "dir", "consultor", filepath.Join(e.home, "work"))
-	e.must(e.home, "gctx", "dir", "cliente", filepath.Join(e.home, "work", "cliente"))
+	e.must(e.home, "gctx", "dir", "consultant", filepath.Join(e.home, "work"))
+	e.must(e.home, "gctx", "dir", "client", filepath.Join(e.home, "work", "client"))
 
 	email := func(dir string) string { return e.must(dir, "git", "config", "user.email") }
-	outer, inner, other := e.repo("work/a"), e.repo("work/cliente/b"), e.repo("other")
-	for dir, want := range map[string]string{outer: "ana@consultora.test", inner: "ana@cliente.test", other: "global@x.test"} {
+	outer, inner, other := e.repo("work/a"), e.repo("work/client/b"), e.repo("other")
+	for dir, want := range map[string]string{outer: "ana@consulting.test", inner: "ana@client.test", other: "global@x.test"} {
 		if got := email(dir); got != want {
-			t.Errorf("%s: %s, se esperaba %s", dir, got, want)
+			t.Errorf("%s: %s, expected %s", dir, got, want)
 		}
 	}
 
-	// La asignación manual gana y no hereda la llave SSH de la carpeta.
-	e.must(inner, "gctx", "use", "consultor")
-	if got := email(inner); got != "ana@consultora.test" {
+	// The manual assignment wins and does not inherit the folder's SSH key.
+	e.must(inner, "gctx", "use", "consultant")
+	if got := email(inner); got != "ana@consulting.test" {
 		t.Errorf("override: %s", got)
 	}
 	if got := e.must(inner, "git", "config", "core.sshCommand"); got != "ssh" {
-		t.Errorf("sshCommand heredado: %s", got)
+		t.Errorf("inherited sshCommand: %s", got)
 	}
 	e.must(inner, "gctx", "unuse")
-	if got := email(inner); got != "ana@cliente.test" {
+	if got := email(inner); got != "ana@client.test" {
 		t.Errorf("unuse: %s", got)
 	}
 
-	e.must(e.home, "gctx", "undir", filepath.Join(e.home, "work", "cliente"))
-	if got := email(inner); got != "ana@consultora.test" {
+	e.must(e.home, "gctx", "undir", filepath.Join(e.home, "work", "client"))
+	if got := email(inner); got != "ana@consulting.test" {
 		t.Errorf("undir: %s", got)
 	}
-	e.fails(e.home, "se usa en", "gctx", "rm", "consultor")
+	e.fails(e.home, "is used in", "gctx", "rm", "consultant")
 }
 
 func TestGuardBlocksWrongIdentity(t *testing.T) {
@@ -133,31 +133,31 @@ func TestGuardBlocksWrongIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := e.must(dir, "git", "commit", "--allow-empty", "-m", "sin perfil")
-	if !strings.Contains(out, "no tiene perfil") {
-		t.Errorf("falta el aviso: %s", out)
+	out := e.must(dir, "git", "commit", "--allow-empty", "-m", "no profile")
+	if !strings.Contains(out, "has no profile") {
+		t.Errorf("missing warning: %s", out)
 	}
 	if _, err := os.Stat(ran); err != nil {
-		t.Error("no se ejecutó el hook propio del repositorio")
+		t.Error("the repository's own hook did not run")
 	}
 
-	e.must(dir, "gctx", "use", "cliente")
-	e.must(dir, "git", "commit", "--allow-empty", "-m", "correcto")
-	e.must(dir, "git", "config", "user.email", "ana@consultora.test")
-	e.fails(dir, "commit bloqueado", "git", "commit", "--allow-empty", "-m", "cruzado")
+	e.must(dir, "gctx", "use", "client")
+	e.must(dir, "git", "commit", "--allow-empty", "-m", "correct")
+	e.must(dir, "git", "config", "user.email", "ana@consulting.test")
+	e.fails(dir, "commit blocked", "git", "commit", "--allow-empty", "-m", "crossed")
 	t.Setenv("GCTX_SKIP", "1")
-	e.must(dir, "git", "commit", "--allow-empty", "-m", "forzado")
+	e.must(dir, "git", "commit", "--allow-empty", "-m", "forced")
 
 	e.must(e.home, "gctx", "guard", "off")
 	if out, _ := e.run(e.home, "git", "config", "--global", "core.hooksPath"); out != "" {
-		t.Errorf("hooksPath sin restaurar: %s", out)
+		t.Errorf("hooksPath not restored: %s", out)
 	}
 }
 
 func TestTokensAreNotShown(t *testing.T) {
 	const raw = "https://ghp_abc123@github.com/a/b.git"
 	if rm, _ := parseRemote(raw); rm.user != "" {
-		t.Errorf("usuario: %s", rm.user)
+		t.Errorf("user: %s", rm.user)
 	}
 	if got := redactURL(raw); got != "https://github.com/a/b.git" {
 		t.Errorf("url: %s", got)
@@ -179,7 +179,7 @@ func TestRemoteProblem(t *testing.T) {
 		{ssh, "https://github.com/a/b.git", false},
 		{ssh, "git@gitlab.com:a/b.git", false},
 		{https, "https://org@dev.azure.com/org/p/_git/r", true},
-		{https, "https://otro@dev.azure.com/org/p/_git/r", false},
+		{https, "https://other@dev.azure.com/org/p/_git/r", false},
 	}
 	for _, c := range cases {
 		if got := remoteProblem(c.p, c.url); (got == "") != c.ok {

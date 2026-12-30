@@ -12,13 +12,13 @@ type Context struct {
 	Config   *Config
 	Repo     *Repo
 	Expected *Profile
-	Source   string // "repositorio" o "carpeta <ruta>"
+	Source   string // "repository" or "folder <path>"
 	Name     string
 	Email    string
 	Problems []string
 }
 
-// ident devuelve nombre y correo que Git usaría realmente, incluidas las variables de entorno.
+// ident returns the name and email Git would actually use, including environment variables.
 func ident(kind string) (string, string) {
 	out, err := git("var", kind)
 	if err != nil {
@@ -43,10 +43,10 @@ func currentContext() (*Context, error) {
 	ctx := &Context{Config: c, Repo: r}
 	ctx.Name, ctx.Email = ident("GIT_AUTHOR_IDENT")
 
-	name, source := gitGet("--local", "gctx.profile"), "repositorio"
+	name, source := gitGet("--local", "gctx.profile"), "repository"
 	if name == "" {
 		if rule := c.ruleFor(r.GitDir); rule != nil {
-			name, source = rule.Profile, "carpeta "+rule.Dir
+			name, source = rule.Profile, "folder "+rule.Dir
 		}
 	}
 	if name == "" {
@@ -54,7 +54,7 @@ func currentContext() (*Context, error) {
 	}
 	ctx.Source = source
 	if ctx.Expected = c.profile(name); ctx.Expected == nil {
-		ctx.Problems = []string{fmt.Sprintf("el perfil %q ya no existe", name)}
+		ctx.Problems = []string{fmt.Sprintf("profile %q no longer exists", name)}
 		return ctx, nil
 	}
 	ctx.Problems = mismatches(ctx.Expected)
@@ -64,13 +64,13 @@ func currentContext() (*Context, error) {
 func mismatches(p *Profile) []string {
 	var out []string
 	for _, kind := range []string{"GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"} {
-		who := "autor"
+		who := "author"
 		if kind == "GIT_COMMITTER_IDENT" {
 			who = "committer"
 		}
 		name, email := ident(kind)
 		if name != p.UserName || !strings.EqualFold(email, p.Email) {
-			out = append(out, fmt.Sprintf("el %s sería %s <%s>, se esperaba %s <%s>", who, name, email, p.UserName, p.Email))
+			out = append(out, fmt.Sprintf("the %s would be %s <%s>, expected %s <%s>", who, name, email, p.UserName, p.Email))
 		}
 	}
 	switch p.Auth {
@@ -79,17 +79,17 @@ func mismatches(p *Profile) []string {
 			break
 		}
 		if os.Getenv("GIT_SSH_COMMAND") != "" {
-			out = append(out, "la variable GIT_SSH_COMMAND anula la llave SSH del perfil")
+			out = append(out, "the GIT_SSH_COMMAND variable overrides the profile's SSH key")
 		} else if gitGet("core.sshCommand") != sshCommand(p) {
-			out = append(out, "la llave SSH configurada no es la del perfil")
+			out = append(out, "the configured SSH key is not the profile's key")
 		}
 	case authHTTPS, authGH:
 		target := credentialURL(p.Host)
 		if got := gitGet("--get-urlmatch", "credential.username", target); got != p.Login {
-			out = append(out, fmt.Sprintf("el usuario HTTPS de %s es %q, se esperaba %q", p.Host, got, p.Login))
+			out = append(out, fmt.Sprintf("the HTTPS user for %s is %q, expected %q", p.Host, got, p.Login))
 		}
 		if p.Auth == authGH && gitGet("--get-urlmatch", "credential.helper", target) != ghHelper(p) {
-			out = append(out, "las credenciales no vienen de la cuenta de GitHub CLI del perfil")
+			out = append(out, "credentials do not come from the profile's GitHub CLI account")
 		}
 	}
 	return out
@@ -97,7 +97,7 @@ func mismatches(p *Profile) []string {
 
 type remote struct{ scheme, host, user string }
 
-// parseRemote devuelve ok=false para rutas locales.
+// parseRemote returns ok=false for local paths.
 func parseRemote(raw string) (remote, bool) {
 	if strings.Contains(raw, "://") {
 		u, err := url.Parse(raw)
@@ -114,7 +114,7 @@ func parseRemote(raw string) (remote, bool) {
 		}
 		return remote{scheme, strings.ToLower(u.Hostname()), user}, true
 	}
-	// Sintaxis scp: [usuario@]host:ruta
+	// scp syntax: [user@]host:path
 	host, _, ok := strings.Cut(raw, ":")
 	if !ok || len(host) < 2 || strings.ContainsAny(host, `/\`) {
 		return remote{}, false
@@ -135,7 +135,7 @@ func looksLikeToken(s string) bool {
 	return len(s) >= 40 && !strings.Contains(s, "@")
 }
 
-// redactURL oculta usuarios o tokens incrustados en URLs http(s).
+// redactURL hides users or tokens embedded in http(s) URLs.
 func redactURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.User == nil || !strings.HasPrefix(u.Scheme, "http") {
@@ -145,7 +145,7 @@ func redactURL(raw string) string {
 	return u.String()
 }
 
-// sshHostname resuelve alias de ~/.ssh/config.
+// sshHostname resolves aliases from ~/.ssh/config.
 func sshHostname(host string) string {
 	if strings.HasPrefix(host, "-") {
 		return host
@@ -186,17 +186,17 @@ func remoteProblem(p *Profile, raw string) string {
 	}
 	isSSH := rm.scheme == "ssh"
 	if isSSH != (p.Auth == authSSH) {
-		return fmt.Sprintf("el remoto usa %s pero el perfil %q se autentica por %s", rm.scheme, p.Name, p.Auth)
+		return fmt.Sprintf("the remote uses %s but profile %q authenticates with %s", rm.scheme, p.Name, p.Auth)
 	}
 	host := rm.host
 	if isSSH {
 		host = sshHostname(host)
 	}
 	if p.Host != "" && canonicalHost(host) != canonicalHost(p.Host) {
-		return fmt.Sprintf("el remoto está en %s y el perfil %q es de %s", host, p.Name, p.Host)
+		return fmt.Sprintf("the remote is on %s and profile %q is for %s", host, p.Name, p.Host)
 	}
 	if !isSSH && rm.user != "" && p.Login != "" && rm.user != p.Login {
-		return fmt.Sprintf("la URL del remoto fija el usuario %q, se esperaba %q", rm.user, p.Login)
+		return fmt.Sprintf("the remote URL pins user %q, expected %q", rm.user, p.Login)
 	}
 	return ""
 }

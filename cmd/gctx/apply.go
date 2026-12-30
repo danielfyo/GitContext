@@ -23,8 +23,8 @@ func ghHelper(p *Profile) string {
 		p.Host, p.Login, p.Login)
 }
 
-// settings es la configuración Git que materializa un perfil.
-// Un valor repetido para la misma clave se añade en orden.
+// settings is the Git configuration that materializes a profile.
+// Repeated keys are added in order.
 func settings(p *Profile) []setting {
 	s := []setting{{"user.name", p.UserName}, {"user.email", p.Email}}
 	switch p.Auth {
@@ -36,7 +36,7 @@ func settings(p *Profile) []setting {
 		base := "credential." + credentialURL(p.Host)
 		s = append(s, setting{base + ".username", p.Login})
 		if p.Auth == authGH {
-			// El helper vacío descarta los heredados para que no respondan con otra cuenta.
+			// The empty helper discards inherited ones so they cannot answer with another account.
 			s = append(s, setting{base + ".helper", ""}, setting{base + ".helper", ghHelper(p)})
 		} else if p.Host == "dev.azure.com" {
 			s = append(s, setting{base + ".useHttpPath", "true"})
@@ -56,8 +56,8 @@ func settings(p *Profile) []setting {
 	return s
 }
 
-// overrides añade lo necesario para que el perfil de una regla de carpeta
-// no se filtre en un repositorio asignado a otro perfil.
+// overrides adds what is needed so a folder rule's profile
+// does not leak into a repository assigned to another profile.
 func overrides(p *Profile, rule *Profile) []setting {
 	s := settings(p)
 	if rule == nil || rule.Name == p.Name {
@@ -95,14 +95,14 @@ func globalHelpers() []string {
 	return all
 }
 
-// unapply borra de .git/config solo lo que gctx escribió antes.
+// unapply removes from .git/config only what gctx wrote before.
 func unapply() error {
 	keys := gitGet("--local", "--get-all", managedKey)
 	for _, k := range strings.Split(keys, "\n") {
 		if k == "" {
 			continue
 		}
-		// Código 5: la clave ya no existe.
+		// Exit code 5: the key no longer exists.
 		if _, err := git("config", "--local", "--unset-all", k); err != nil && exitCode(err) != 5 {
 			return err
 		}
@@ -149,7 +149,7 @@ func profilesDir() (string, error) {
 	return filepath.Join(d, "profiles"), nil
 }
 
-// syncRules regenera los ficheros de perfil y los includeIf de la configuración global.
+// syncRules regenerates the profile files and the includeIf entries in the global config.
 func syncRules(c *Config) error {
 	dir, err := profilesDir()
 	if err != nil {
@@ -160,7 +160,7 @@ func syncRules(c *Config) error {
 	}
 	prefix := filepath.ToSlash(dir) + "/"
 
-	// Se quitan y se vuelven a añadir para que queden al final y ganen a [user].
+	// Remove and re-add them so they stay at the end and take precedence over [user].
 	out := gitGet("--global", "--null", "--get-regexp", `^includeif\..*\.path$`)
 	done := map[string]bool{}
 	for _, entry := range strings.Split(out, "\x00") {
@@ -169,7 +169,7 @@ func syncRules(c *Config) error {
 			continue
 		}
 		done[key] = true
-		// Solo elimina los valores que apuntan a ficheros de gctx.
+		// Only removes values that point to gctx files.
 		if _, err := git("config", "--global", "--fixed-value", "--unset-all", key, value); err != nil && exitCode(err) != 5 {
 			return err
 		}
