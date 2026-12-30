@@ -19,7 +19,7 @@ func green(s string) string  { return color("32", s) }
 func yellow(s string) string { return color("33", s) }
 func cyan(s string) string   { return color("36", s) }
 
-// printPrompt imprime la línea de contexto; fuera de un repositorio no imprime nada.
+// printPrompt prints the context line; outside a repository it prints nothing.
 func printPrompt() {
 	ctx, err := currentContext()
 	if err != nil {
@@ -28,7 +28,7 @@ func printPrompt() {
 	who := ""
 	switch {
 	case ctx.Source == "":
-		who = yellow(fmt.Sprintf("⚠ sin perfil (%s) → gctx use", ctx.Email))
+		who = yellow(fmt.Sprintf("⚠ no profile (%s) → gctx use", ctx.Email))
 	case len(ctx.Problems) > 0:
 		name := "?"
 		if ctx.Expected != nil {
@@ -74,5 +74,5 @@ esac
 }
 `, q), nil
 	}
-	return "", fmt.Errorf("shell no soportado: %q (zsh, bash, fish, powershell)", shell)
+	return "", fmt.Errorf("unsupported shell: %q (zsh, bash, fish, powershell)", shell)
 }

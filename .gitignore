@@ -1,4 +1,4 @@
-# Binarios
+# Binaries
 /gctx
 /bin/
 /dist/
@@ -8,23 +8,23 @@
 *.so
 *.dylib
 
-# Pruebas y cobertura
+# Tests and coverage
 *.test
 *.out
 coverage.*
 *.coverprofile
 profile.cov
 
-# Workspace de Go
+# Go workspace
 go.work
 go.work.sum
 
-# Entorno y secretos
+# Environment and secrets
 .env
 .env.*
 !.env.example
 
-# Editores y sistema
+# Editors and OS
 .idea/
 .vscode/
 *.swp

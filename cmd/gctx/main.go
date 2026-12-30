@@ -13,20 +13,20 @@ import (
 	"strings"
 )
 
-const usage = `gctx: la identidad correcta en cada repositorio
+const usage = `gctx: the right identity in every repository
 
-  gctx                     estado: repo, rama, identidad y remotos
-  gctx add [perfil]        crear o editar un perfil (asistente)
-  gctx ls                  listar perfiles y reglas
-  gctx use [perfil]        asignar un perfil a este repositorio
-  gctx unuse               quitar la asignación de este repositorio
-  gctx dir <perfil> [ruta] usar el perfil en todo lo que haya bajo una carpeta
-  gctx undir [ruta]        quitar la regla de una carpeta
-  gctx login [perfil]      autenticar y probar la cuenta remota
-  gctx br [rama]           ver o cambiar de rama (-c rama: crear)
-  gctx rm <perfil>         borrar un perfil
-  gctx guard on|off        bloquear commit/push con la identidad equivocada
-  gctx init <shell>        integración con zsh, bash, fish o powershell
+  gctx                      status: repo, branch, identity and remotes
+  gctx add [profile]        create or edit a profile (wizard)
+  gctx ls                   list profiles and rules
+  gctx use [profile]        assign a profile to this repository
+  gctx unuse                remove this repository's assignment
+  gctx dir <profile> [path] use the profile for everything under a folder
+  gctx undir [path]         remove a folder rule
+  gctx login [profile]      authenticate and test the remote account
+  gctx br [branch]          show or switch branches (-c branch: create)
+  gctx rm <profile>         delete a profile
+  gctx guard on|off         block commit/push with the wrong identity
+  gctx init <shell>         integration with zsh, bash, fish or powershell
 `
 
 var stdin = bufio.NewReader(os.Stdin)
@@ -40,7 +40,7 @@ func ask(label, def string) (string, error) {
 	line, err := stdin.ReadString('\n')
 	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
 		fmt.Println()
-		return "", errors.New("entrada cancelada")
+		return "", errors.New("input cancelled")
 	}
 	if line = strings.TrimSpace(line); line == "" {
 		return def, nil
@@ -48,7 +48,7 @@ func ask(label, def string) (string, error) {
 	return line, nil
 }
 
-// choose devuelve el índice elegido por número o por nombre.
+// choose returns the index picked by number or by name.
 func choose(label string, options []string) (int, error) {
 	for i, o := range options {
 		fmt.Printf("  %d) %s\n", i+1, o)
@@ -65,7 +65,7 @@ func choose(label string, options []string) (int, error) {
 			return i, nil
 		}
 	}
-	return 0, errors.New("opción no válida")
+	return 0, errors.New("invalid option")
 }
 
 func pickProfile(c *Config, args []string) (*Profile, error) {
@@ -73,16 +73,16 @@ func pickProfile(c *Config, args []string) (*Profile, error) {
 		if p := c.profile(args[0]); p != nil {
 			return p, nil
 		}
-		return nil, fmt.Errorf("no existe el perfil %q (gctx add %s)", args[0], args[0])
+		return nil, fmt.Errorf("profile %q does not exist (gctx add %s)", args[0], args[0])
 	}
 	if len(c.Profiles) == 0 {
-		return nil, errors.New("aún no hay perfiles: crea uno con gctx add")
+		return nil, errors.New("there are no profiles yet: create one with gctx add")
 	}
 	names := make([]string, len(c.Profiles))
 	for i, p := range c.Profiles {
 		names[i] = p.Name
 	}
-	i, err := choose("Perfil", names)
+	i, err := choose("Profile", names)
 	if err != nil {
 		return nil, err
 	}
@@ -93,16 +93,16 @@ func cmdStatus() error {
 	ctx, err := currentContext()
 	if err != nil {
 		name, email := ident("GIT_AUTHOR_IDENT")
-		fmt.Printf("%s\nIdentidad global: %s <%s>\n", err, name, email)
+		fmt.Printf("%s\nGlobal identity: %s <%s>\n", err, name, email)
 		return nil
 	}
-	fmt.Printf("Repo:      %s (%s)\nRama:      %s\nIdentidad: %s <%s>\n",
+	fmt.Printf("Repo:      %s (%s)\nBranch:    %s\nIdentity:  %s <%s>\n",
 		cyan(ctx.Repo.Name), ctx.Repo.Root, ctx.Repo.Branch, ctx.Name, ctx.Email)
 	switch {
 	case ctx.Source == "":
-		fmt.Println("Perfil:    " + yellow("⚠ ninguno → gctx use (o gctx add si no tienes perfiles)"))
+		fmt.Println("Profile:   " + yellow("⚠ none → gctx use (or gctx add if you have no profiles)"))
 	case ctx.Expected != nil:
-		fmt.Printf("Perfil:    %s, por %s (auth: %s)\n", ctx.Expected.Name, ctx.Source, ctx.Expected.Auth)
+		fmt.Printf("Profile:   %s, from %s (auth: %s)\n", ctx.Expected.Name, ctx.Source, ctx.Expected.Auth)
 	}
 	for _, p := range ctx.Problems {
 		fmt.Println(red("  ✖ " + p))
@@ -111,22 +111,22 @@ func cmdStatus() error {
 	for _, name := range strings.Fields(remotes) {
 		url, _ := git("remote", "get-url", "--push", name)
 		rm, ok := parseRemote(url)
-		account := "ruta local"
+		account := "local path"
 		if ok {
-			account = "cuenta no determinable"
+			account = "account cannot be determined"
 			if rm.scheme != "ssh" {
 				user := rm.user
 				if user == "" {
 					user = gitGet("--get-urlmatch", "credential.username", "https://"+rm.host)
 				}
 				if user != "" {
-					account = "usuario " + user
+					account = "user " + user
 				}
 			} else if cmd := gitGet("core.sshCommand"); strings.Contains(cmd, " -i ") {
-				account = "llave del perfil (" + cmd + ")"
+				account = "profile key (" + cmd + ")"
 			}
 		}
-		fmt.Printf("Remoto:    %s %s → %s\n", name, redactURL(url), account)
+		fmt.Printf("Remote:    %s %s → %s\n", name, redactURL(url), account)
 		if ctx.Expected != nil {
 			if p := remoteProblem(ctx.Expected, url); p != "" {
 				fmt.Println(red("  ✖ " + p))
@@ -134,7 +134,7 @@ func cmdStatus() error {
 		}
 	}
 	if !guardActive() {
-		fmt.Println(yellow("Protección desactivada → gctx guard on"))
+		fmt.Println(yellow("Guard is off → gctx guard on"))
 	}
 	return nil
 }
@@ -150,26 +150,26 @@ func cmdAdd(args []string) error {
 	}
 	flags := flag.NewFlagSet("add", flag.ContinueOnError)
 	var p Profile
-	flags.StringVar(&p.UserName, "name", "", "nombre para los commits")
-	flags.StringVar(&p.Email, "email", "", "correo para los commits")
-	flags.StringVar(&p.Auth, "auth", "", "none, ssh, https o gh")
-	flags.StringVar(&p.Host, "host", "", "servidor, p. ej. github.com")
-	flags.StringVar(&p.Login, "login", "", "usuario remoto (https, gh)")
-	flags.StringVar(&p.SSHKey, "key", "", "llave SSH privada")
-	flags.StringVar(&p.SignKey, "sign-key", "", "llave de firma (opcional)")
-	flags.StringVar(&p.SignFormat, "sign-format", "", "openpgp, ssh o x509")
+	flags.StringVar(&p.UserName, "name", "", "name for commits")
+	flags.StringVar(&p.Email, "email", "", "email for commits")
+	flags.StringVar(&p.Auth, "auth", "", "none, ssh, https or gh")
+	flags.StringVar(&p.Host, "host", "", "server, e.g. github.com")
+	flags.StringVar(&p.Login, "login", "", "remote user (https, gh)")
+	flags.StringVar(&p.SSHKey, "key", "", "SSH private key")
+	flags.StringVar(&p.SignKey, "sign-key", "", "signing key (optional)")
+	flags.StringVar(&p.SignFormat, "sign-format", "", "openpgp, ssh or x509")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	wizard := flags.NFlag() == 0
 	if name == "" {
-		if name, err = ask("Nombre del perfil (p. ej. consultor)", ""); err != nil {
+		if name, err = ask("Profile name (e.g. consultant)", ""); err != nil {
 			return err
 		}
 	}
 	p.Name = name
 	if old := c.profile(name); old != nil {
-		// Los flags no indicados conservan su valor.
+		// Flags that were not given keep their value.
 		merged := *old
 		values := map[string]*string{"name": &merged.UserName, "email": &merged.Email, "auth": &merged.Auth, "host": &merged.Host,
 			"login": &merged.Login, "key": &merged.SSHKey, "sign-key": &merged.SignKey, "sign-format": &merged.SignFormat}
@@ -177,18 +177,18 @@ func cmdAdd(args []string) error {
 		p = merged
 	}
 	if wizard {
-		if p.UserName, err = ask("Nombre para los commits", p.UserName); err != nil {
+		if p.UserName, err = ask("Name for commits", p.UserName); err != nil {
 			return err
 		}
-		if p.Email, err = ask("Correo para los commits", p.Email); err != nil {
+		if p.Email, err = ask("Email for commits", p.Email); err != nil {
 			return err
 		}
-		fmt.Println("Autenticación: ssh, https (OAuth/token vía tu gestor de credenciales), gh (GitHub CLI), none")
+		fmt.Println("Authentication: ssh, https (OAuth/token via your credential manager), gh (GitHub CLI), none")
 		def := p.Auth
 		if def == "" {
 			def = authSSH
 		}
-		if p.Auth, err = ask("Método", def); err != nil {
+		if p.Auth, err = ask("Method", def); err != nil {
 			return err
 		}
 		if p.Auth != authNone {
@@ -196,7 +196,7 @@ func cmdAdd(args []string) error {
 			if def == "" {
 				def = "github.com"
 			}
-			if p.Host, err = ask("Servidor", def); err != nil {
+			if p.Host, err = ask("Server", def); err != nil {
 				return err
 			}
 		}
@@ -206,11 +206,11 @@ func cmdAdd(args []string) error {
 			if def == "" {
 				def = "~/.ssh/id_ed25519_" + p.Name
 			}
-			if p.SSHKey, err = ask("Llave SSH", def); err != nil {
+			if p.SSHKey, err = ask("SSH key", def); err != nil {
 				return err
 			}
 		case authHTTPS, authGH:
-			if p.Login, err = ask("Usuario en "+p.Host, p.Login); err != nil {
+			if p.Login, err = ask("User on "+p.Host, p.Login); err != nil {
 				return err
 			}
 		}
@@ -237,9 +237,9 @@ func cmdAdd(args []string) error {
 	if err := syncRules(c); err != nil {
 		return err
 	}
-	fmt.Println(green("✔ perfil " + p.Name + " guardado"))
+	fmt.Println(green("✔ profile " + p.Name + " saved"))
 	if p.Auth != authNone {
-		fmt.Println("  Autentícalo con: gctx login " + p.Name)
+		fmt.Println("  Authenticate it with: gctx login " + p.Name)
 	}
 	return nil
 }
@@ -250,7 +250,7 @@ func cmdList() error {
 		return err
 	}
 	if len(c.Profiles) == 0 {
-		fmt.Println("No hay perfiles → gctx add")
+		fmt.Println("No profiles → gctx add")
 		return nil
 	}
 	active := ""
@@ -286,7 +286,7 @@ func cmdUse(args []string) error {
 	if err := applyLocal(c, r, p); err != nil {
 		return err
 	}
-	fmt.Println(green(fmt.Sprintf("✔ %s usa %s <%s>", r.Name, p.Name, p.Email)))
+	fmt.Println(green(fmt.Sprintf("✔ %s uses %s <%s>", r.Name, p.Name, p.Email)))
 	for _, problem := range mismatches(p) {
 		fmt.Println(yellow("  ⚠ " + problem))
 	}
@@ -300,7 +300,7 @@ func cmdUnuse() error {
 	if err := unapply(); err != nil {
 		return err
 	}
-	fmt.Println("✔ asignación del repositorio eliminada")
+	fmt.Println("✔ repository assignment removed")
 	return nil
 }
 
@@ -327,11 +327,11 @@ func cmdDir(args []string, remove bool) error {
 		return err
 	}
 	if strings.ContainsAny(dir, "*?[\r\n") {
-		return errors.New("la ruta contiene caracteres que Git interpreta como patrón")
+		return errors.New("the path contains characters that Git treats as a pattern")
 	}
 	if !remove {
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-			return fmt.Errorf("no es una carpeta: %s", dir)
+			return fmt.Errorf("not a folder: %s", dir)
 		}
 	}
 	rules := []Rule{}
@@ -344,7 +344,7 @@ func cmdDir(args []string, remove bool) error {
 		rules = append(rules, r)
 	}
 	if remove && !found {
-		return fmt.Errorf("no hay regla para %s", dir)
+		return fmt.Errorf("there is no rule for %s", dir)
 	}
 	if !remove {
 		rules = append(rules, Rule{Dir: dir, Profile: p.Name})
@@ -358,7 +358,7 @@ func cmdDir(args []string, remove bool) error {
 		return err
 	}
 	if remove {
-		fmt.Println("✔ regla eliminada: " + dir)
+		fmt.Println("✔ rule removed: " + dir)
 	} else {
 		fmt.Println(green("✔ " + dir + " → " + p.Name))
 	}
@@ -367,7 +367,7 @@ func cmdDir(args []string, remove bool) error {
 
 func cmdRemove(args []string) error {
 	if len(args) != 1 {
-		return errors.New("uso: gctx rm <perfil>")
+		return errors.New("usage: gctx rm <profile>")
 	}
 	c, err := loadConfig()
 	if err != nil {
@@ -378,7 +378,7 @@ func cmdRemove(args []string) error {
 	}
 	for _, r := range c.Rules {
 		if r.Profile == args[0] {
-			return fmt.Errorf("el perfil se usa en %s (gctx undir %s)", r.Dir, r.Dir)
+			return fmt.Errorf("the profile is used in %s (gctx undir %s)", r.Dir, r.Dir)
 		}
 	}
 	for i, p := range c.Profiles {
@@ -397,7 +397,7 @@ func cmdRemove(args []string) error {
 	if err := os.Remove(filepath.Join(dir, args[0]+".gitconfig")); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	fmt.Println("✔ perfil eliminado")
+	fmt.Println("✔ profile deleted")
 	return nil
 }
 
@@ -415,34 +415,34 @@ func cmdLogin(args []string) error {
 		return loginSSH(p)
 	case authGH:
 		if _, err := exec.LookPath("gh"); err != nil {
-			return errors.New("instala GitHub CLI: https://cli.github.com")
+			return errors.New("install GitHub CLI: https://cli.github.com")
 		}
 		if exec.Command("gh", "auth", "token", "--hostname", p.Host, "--user", p.Login).Run() != nil {
-			fmt.Printf("Inicia sesión como %s\n", p.Login)
+			fmt.Printf("Sign in as %s\n", p.Login)
 			if err := interactive("gh", "auth", "login", "--hostname", p.Host); err != nil {
 				return err
 			}
 		}
 		if err := exec.Command("gh", "auth", "token", "--hostname", p.Host, "--user", p.Login).Run(); err != nil {
-			return fmt.Errorf("gh no tiene sesión para %s en %s", p.Login, p.Host)
+			return fmt.Errorf("gh has no session for %s on %s", p.Login, p.Host)
 		}
-		fmt.Println(green("✔ sesión disponible para " + p.Login))
+		fmt.Println(green("✔ session available for " + p.Login))
 	case authHTTPS:
 		return loginHTTPS(p)
 	default:
-		fmt.Println("Este perfil no usa autenticación remota.")
+		fmt.Println("This profile does not use remote authentication.")
 	}
 	return nil
 }
 
 func loginSSH(p *Profile) error {
 	if p.SSHKey == "" {
-		fmt.Println("Perfil sin llave propia: se usa tu configuración de SSH/agente.")
+		fmt.Println("Profile without its own key: your SSH config/agent is used.")
 	} else {
 		key := expandHome(p.SSHKey)
 		if _, err := os.Stat(key); os.IsNotExist(err) {
-			answer, err := ask("No existe "+key+". ¿Generar una llave ed25519? (s/n)", "n")
-			if err != nil || !strings.EqualFold(answer, "s") {
+			answer, err := ask(key+" does not exist. Generate an ed25519 key? (y/n)", "n")
+			if err != nil || !strings.EqualFold(answer, "y") {
 				return err
 			}
 			if err := os.MkdirAll(filepath.Dir(key), 0o700); err != nil {
@@ -453,8 +453,8 @@ func loginSSH(p *Profile) error {
 			}
 		}
 		if pub, err := os.ReadFile(key + ".pub"); err == nil {
-			fmt.Printf("\nAñade esta llave pública a tu cuenta de %s:\n\n%s\n", p.Host, pub)
-			if _, err := ask("Pulsa Enter cuando esté añadida", ""); err != nil {
+			fmt.Printf("\nAdd this public key to your %s account:\n\n%s\n", p.Host, pub)
+			if _, err := ask("Press Enter once it has been added", ""); err != nil {
 				return err
 			}
 		}
@@ -470,20 +470,20 @@ func loginSSH(p *Profile) error {
 	if p.SSHKey != "" {
 		args = append(args, "-i", expandHome(p.SSHKey), "-o", "IdentitiesOnly=yes")
 	}
-	// Muchos servidores devuelven error aunque la autenticación funcione.
+	// Many servers return an error even when authentication works.
 	_ = interactive("ssh", append(args, "git@"+host)...)
-	fmt.Println("Comprueba en el mensaje anterior que la cuenta sea la correcta.")
+	fmt.Println("Check in the message above that the account is the right one.")
 	return nil
 }
 
 func loginHTTPS(p *Profile) error {
 	helpers := globalHelpers()
 	if len(helpers) == 0 {
-		return errors.New("no hay gestor de credenciales configurado; instala Git Credential Manager: https://github.com/git-ecosystem/git-credential-manager")
+		return errors.New("no credential manager configured; install Git Credential Manager: https://github.com/git-ecosystem/git-credential-manager")
 	}
 	for _, h := range helpers {
 		if h == "store" || strings.HasPrefix(h, "store ") {
-			fmt.Println(yellow("⚠ el helper 'store' guarda el token en texto plano"))
+			fmt.Println(yellow("⚠ the 'store' helper saves the token in plain text"))
 		}
 	}
 	base := "credential." + credentialURL(p.Host)
@@ -497,17 +497,17 @@ func loginHTTPS(p *Profile) error {
 	}
 	fill := exec.Command("git", append(opts, "credential", "fill")...)
 	fill.Stdin, fill.Stderr = strings.NewReader(input+"\n"), os.Stderr
-	// La salida contiene el secreto: solo se reenvía al gestor, nunca se imprime.
+	// The output contains the secret: it is only passed back to the manager, never printed.
 	secret, err := fill.Output()
 	if err != nil {
-		return errors.New("no se completó la autenticación")
+		return errors.New("authentication was not completed")
 	}
 	approve := exec.Command("git", append(opts, "credential", "approve")...)
 	approve.Stdin, approve.Stderr = strings.NewReader(string(secret)), os.Stderr
 	if err := approve.Run(); err != nil {
 		return err
 	}
-	fmt.Println(green("✔ credencial entregada a tu gestor; el servidor la validará en el próximo fetch/push"))
+	fmt.Println(green("✔ credential handed to your manager; the server will validate it on the next fetch/push"))
 	return nil
 }
 
@@ -521,7 +521,7 @@ func cmdBranch(args []string) error {
 	case len(args) == 1:
 		return interactive("git", "switch", args[0])
 	case len(args) > 1:
-		return errors.New("uso: gctx br [rama] | gctx br -c rama")
+		return errors.New("usage: gctx br [branch] | gctx br -c branch")
 	}
 	out, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads")
 	if err != nil {
@@ -529,11 +529,11 @@ func cmdBranch(args []string) error {
 	}
 	branches := strings.Fields(out)
 	if len(branches) == 0 {
-		return errors.New("todavía no hay ramas con commits")
+		return errors.New("there are no branches with commits yet")
 	}
 	current, _ := git("symbolic-ref", "--quiet", "--short", "HEAD")
-	fmt.Println("Rama actual: " + cyan(current))
-	i, err := choose("Cambiar a", branches)
+	fmt.Println("Current branch: " + cyan(current))
+	i, err := choose("Switch to", branches)
 	if err != nil {
 		return err
 	}
@@ -570,14 +570,14 @@ func run(args []string) error {
 		printPrompt()
 	case "init":
 		if len(rest) != 1 {
-			return errors.New("uso: gctx init zsh|bash|fish|powershell")
+			return errors.New("usage: gctx init zsh|bash|fish|powershell")
 		}
 		s, err := initScript(rest[0])
 		fmt.Print(s)
 		return err
 	case "guard":
 		if len(rest) == 0 {
-			return errors.New("uso: gctx guard on|off")
+			return errors.New("usage: gctx guard on|off")
 		}
 		if rest[0] == "commit" || rest[0] == "push" {
 			url := ""
@@ -595,19 +595,19 @@ func run(args []string) error {
 			if err := guardOn(c); err != nil {
 				return err
 			}
-			fmt.Println(green("✔ protección activada"))
+			fmt.Println(green("✔ guard enabled"))
 		case "off":
 			if err := guardOff(c); err != nil {
 				return err
 			}
-			fmt.Println("✔ protección desactivada")
+			fmt.Println("✔ guard disabled")
 		default:
-			return errors.New("uso: gctx guard on|off")
+			return errors.New("usage: gctx guard on|off")
 		}
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
-		return fmt.Errorf("comando desconocido: %s\n\n%s", cmd, usage)
+		return fmt.Errorf("unknown command: %s\n\n%s", cmd, usage)
 	}
 	return nil
 }

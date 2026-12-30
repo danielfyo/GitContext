@@ -1,73 +1,78 @@
 # GitContext (`gctx`)
 
-La identidad de Git correcta en cada repositorio, siempre a la vista. No reemplaza a `git`.
+The right Git identity in every repository, always visible. It does not replace `git`.
 
-## Instalación
+## Installation
 
-Requiere Git 2.30+ y Go 1.22+.
+Requires Git 2.30+ and Go 1.22+.
 
 ```bash
 git clone https://github.com/danielfyo/GitContext && cd GitContext
-go install ./cmd/gctx      # instala en $(go env GOPATH)/bin, que debe estar en el PATH
+go install ./cmd/gctx      # installs into $(go env GOPATH)/bin, which must be in your PATH
 ```
 
-Muestra el contexto antes de cada prompt añadiendo una línea a tu shell:
+Show the context before every prompt by adding one line to your shell:
 
-| Shell | Fichero | Línea |
+| Shell | File | Line |
 |---|---|---|
 | Zsh | `~/.zshrc` | `eval "$(gctx init zsh)"` |
 | Bash | `~/.bashrc` | `eval "$(gctx init bash)"` |
 | Fish | `~/.config/fish/config.fish` | `gctx init fish \| source` |
 | PowerShell | `$PROFILE` | `gctx init powershell \| Out-String \| Invoke-Expression` |
 
-## Inicio rápido
+## Quick start
 
 ```bash
-gctx add consultor                  # asistente
-gctx add cliente
-gctx dir consultor ~/trabajo        # regla por carpeta
-gctx dir cliente ~/trabajo/cliente  # la más específica gana
-gctx use consultor                  # excepción en el repo actual
-gctx login cliente                  # autenticar y probar
-gctx guard on                       # bloquear identidades cruzadas
-gctx                                # estado
+gctx add consultant              # wizard
+gctx add client
+gctx dir consultant ~/work       # folder rule
+gctx dir client ~/work/client    # the most specific one wins
+gctx use consultant              # exception in the current repo
+gctx login client                # authenticate and test
+gctx guard on                    # block crossed identities
+gctx                             # status
 ```
 
-Prioridad: `gctx use` en el repo → carpeta más específica → sin perfil (se usa tu
-configuración actual y se muestra una alerta).
+Priority: `gctx use` in the repo → most specific folder → no profile (your current
+configuration is used and a warning is shown).
 
-| Comando | Acción |
+| Command | Action |
 |---|---|
-| `gctx` | repo, rama, identidad, perfil y remotos |
-| `gctx add [perfil]` | crear o editar (`--name --email --auth --host --login --key --sign-key --sign-format`) |
-| `gctx ls` / `gctx rm <perfil>` | listar / borrar |
-| `gctx use [perfil]` / `gctx unuse` | asignar o quitar en este repo |
-| `gctx dir <perfil> [ruta]` / `gctx undir [ruta]` | reglas por carpeta |
-| `gctx br [rama]` / `gctx br -c rama` | ver, cambiar o crear ramas |
-| `gctx login [perfil]` | autenticación remota |
-| `gctx guard on\|off` | protección de commit y push |
+| `gctx` | repo, branch, identity, profile and remotes |
+| `gctx add [profile]` | create or edit (`--name --email --auth --host --login --key --sign-key --sign-format`) |
+| `gctx ls` / `gctx rm <profile>` | list / delete |
+| `gctx use [profile]` / `gctx unuse` | assign or remove in this repo |
+| `gctx dir <profile> [path]` / `gctx undir [path]` | folder rules |
+| `gctx br [branch]` / `gctx br -c branch` | show, switch or create branches |
+| `gctx login [profile]` | remote authentication |
+| `gctx guard on\|off` | commit and push protection |
 
-## Autenticación
+## Authentication
 
-| `--auth` | Cómo funciona |
+| `--auth` | How it works |
 |---|---|
-| `ssh` | una llave por perfil (`login` puede generarla). Sin `--key`, usa tu agente/`~/.ssh/config` |
-| `https` | tu gestor de credenciales. Con [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager): navegador (OAuth), código de dispositivo o token |
-| `gh` | la cuenta indicada de GitHub CLI |
-| `none` | solo identidad de commits |
+| `ssh` | one key per profile (`login` can generate it). Without `--key`, uses your agent/`~/.ssh/config` |
+| `https` | your credential manager. With [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager): browser (OAuth), device code or token |
+| `gh` | the given GitHub CLI account |
+| `none` | commit identity only |
 
-`gctx` no guarda contraseñas ni tokens.
+`gctx` does not store passwords or tokens.
 
-## Cómo funciona
+## How it works
 
-- Las carpetas usan `includeIf` de Git, así que también afectan a IDEs y otras herramientas.
-- `gctx use` escribe en `.git/config`; `unuse` retira solo lo que añadió.
-- `guard` activa `core.hooksPath` global y reenvía a los hooks existentes del repo (o a tu
-  `hooksPath` anterior). Saltar una vez: `GCTX_SKIP=1 git commit ...`.
+- Folder rules use Git's `includeIf`, so they also apply to IDEs and other tools.
+- `gctx use` writes to `.git/config`; `unuse` removes only what it added.
+- `guard` sets a global `core.hooksPath` and forwards to the repo's existing hooks (or to your
+  previous `hooksPath`). Skip it once with `GCTX_SKIP=1 git commit ...`.
 
-## Límites
+## Limitations
 
-- Un repo con `core.hooksPath` propio (p. ej. Husky) no pasa por la protección.
-- La protección cubre commit, merge y push; no `rebase` ni `cherry-pick` locales (sí su push).
-- Con `ssh`, la cuenta real la decide el servidor según la llave; compruébala con `gctx login`.
-- Si mueves el ejecutable, ejecuta de nuevo `gctx guard on`.
+- A repo with its own `core.hooksPath` (e.g. Husky) bypasses the guard.
+- The guard covers commit, merge and push; not local `rebase` or `cherry-pick` (their push is covered).
+- With `ssh`, the server decides the actual account based on the key; check it with `gctx login`.
+- If you move the executable, run `gctx guard on` again.
+
+## Contributing
+
+Code, comments, commit messages and pull requests are written in English.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/).

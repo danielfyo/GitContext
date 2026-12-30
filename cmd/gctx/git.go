@@ -24,7 +24,7 @@ func git(args ...string) (string, error) {
 	return s, nil
 }
 
-// gitGet devuelve "" si la clave no existe.
+// gitGet returns "" if the key does not exist.
 func gitGet(args ...string) string {
 	s, err := git(append([]string{"config"}, args...)...)
 	if err != nil {
@@ -57,17 +57,17 @@ type Repo struct {
 func currentRepo() (*Repo, error) {
 	out, err := git("rev-parse", "--absolute-git-dir", "--show-toplevel")
 	if err != nil {
-		return nil, errors.New("esta carpeta no es un repositorio Git")
+		return nil, errors.New("this folder is not a Git repository")
 	}
 	lines := strings.Split(out, "\n")
 	if len(lines) < 2 {
-		return nil, errors.New("esta carpeta no tiene árbol de trabajo")
+		return nil, errors.New("this folder has no work tree")
 	}
 	r := &Repo{GitDir: lines[0], Root: lines[1]}
 	r.Name = r.Root[strings.LastIndex(r.Root, "/")+1:]
 	if r.Branch, err = git("symbolic-ref", "--quiet", "--short", "HEAD"); err != nil {
 		hash, _ := git("rev-parse", "--short", "HEAD")
-		r.Branch = "HEAD suelto " + hash
+		r.Branch = "detached HEAD " + hash
 	}
 	return r, nil
 }
