@@ -1,4 +1,4 @@
-# GitContext (`gctx`)
+# GitContext (`gctx`) [![CI](https://github.com/danielfyo/GitContext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/danielfyo/GitContext/actions/workflows/ci.yml) [![GitHub release](https://img.shields.io/github/v/release/danielfyo/GitContext)](https://github.com/danielfyo/GitContext/releases/latest)
 
 The right Git identity in every repository, always visible. It does not replace `git`.
 
