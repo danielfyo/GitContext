@@ -1,0 +1,29 @@
+{
+    "version": "1.0.0",
+    "architecture": {
+        "32bit": {
+            "url": "https://github.com/danielfyo/GitContext/releases/download/v1.0.0/gctx_windows_386.zip",
+            "bin": [
+                "gctx.exe"
+            ],
+            "hash": "0cfd586bb1fc6d106d5cc610b4b305cc30064ae0954225d13f33bc07b85af9f5"
+        },
+        "64bit": {
+            "url": "https://github.com/danielfyo/GitContext/releases/download/v1.0.0/gctx_windows_amd64.zip",
+            "bin": [
+                "gctx.exe"
+            ],
+            "hash": "5f9d2c655947a8738f00935992df2a3ea34df6911bf4441e225a2b7464e6ad70"
+        },
+        "arm64": {
+            "url": "https://github.com/danielfyo/GitContext/releases/download/v1.0.0/gctx_windows_arm64.zip",
+            "bin": [
+                "gctx.exe"
+            ],
+            "hash": "5c7a506da4092156d70c70a56613c0a06cfb224bc485527b22abb0c257794b8d"
+        }
+    },
+    "homepage": "https://github.com/danielfyo/GitContext",
+    "license": "MIT",
+    "description": "The right Git identity in every repository."
+}
