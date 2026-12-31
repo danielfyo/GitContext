@@ -1,0 +1,104 @@
+version: 2
+project_name: gctx
+
+builds:
+  - main: ./cmd/gctx
+    binary: gctx
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64, "386", arm]
+    goarm: ["6"]
+    ignore:
+      - { goos: darwin, goarch: "386" }
+      - { goos: darwin, goarch: arm }
+      - { goos: windows, goarch: arm }
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  # No version in the name, so releases/latest/download URLs stay stable.
+  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+nfpms:
+  - package_name: gctx
+    file_name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    maintainer: Daniel F Yepes O <7797737+danielfyo@users.noreply.github.com>
+    homepage: https://github.com/danielfyo/GitContext
+    description: The right Git identity in every repository.
+    license: MIT
+    formats: [deb, rpm, apk, archlinux]
+    dependencies: [git]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/gctx/LICENSE
+
+homebrew_casks:
+  - name: gctx
+    repository: { owner: danielfyo, name: GitContext }
+    directory: Casks
+    homepage: https://github.com/danielfyo/GitContext
+    description: The right Git identity in every repository.
+    commit_msg_template: "chore(release): update Homebrew cask to {{ .Tag }}"
+    hooks:
+      post:
+        # The binary is not notarized yet.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/gctx"]
+          end
+
+scoops:
+  - name: gctx
+    repository: { owner: danielfyo, name: GitContext }
+    directory: bucket
+    homepage: https://github.com/danielfyo/GitContext
+    description: The right Git identity in every repository.
+    license: MIT
+    commit_msg_template: "chore(release): update Scoop manifest to {{ .Tag }}"
+
+winget:
+  - name: gctx
+    package_identifier: danielfyo.gctx
+    publisher: Daniel F Yepes O
+    publisher_url: https://github.com/danielfyo
+    short_description: The right Git identity in every repository.
+    license: MIT
+    homepage: https://github.com/danielfyo/GitContext
+    commit_msg_template: "chore: add {{ .PackageIdentifier }} {{ .Version }}"
+    skip_upload: "{{ if .Env.WINGET_TOKEN }}false{{ else }}true{{ end }}"
+    repository:
+      owner: danielfyo
+      name: winget-pkgs
+      branch: "gctx-{{ .Version }}"
+      token: "{{ .Env.WINGET_TOKEN }}"
+      pull_request:
+        enabled: true
+        base: { owner: microsoft, name: winget-pkgs, branch: master }
+
+aurs:
+  - name: gctx-bin
+    homepage: https://github.com/danielfyo/GitContext
+    description: The right Git identity in every repository.
+    license: MIT
+    maintainers: ["Daniel F Yepes O <7797737+danielfyo@users.noreply.github.com>"]
+    depends: [git]
+    private_key: "{{ .Env.AUR_KEY }}"
+    git_url: ssh://aur@aur.archlinux.org/gctx-bin.git
+    commit_msg_template: "chore: update to {{ .Tag }}"
+    skip_upload: "{{ if .Env.AUR_KEY }}false{{ else }}true{{ end }}"
+    package: |-
+      install -Dm755 "./gctx" "${pkgdir}/usr/bin/gctx"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/gctx/LICENSE"
+
+changelog:
+  use: github
+  filters:
+    exclude: ["^chore", "^test", "^ci"]

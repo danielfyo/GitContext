@@ -4,12 +4,54 @@ The right Git identity in every repository, always visible. It does not replace 
 
 ## Installation
 
-Requires Git 2.30+ and Go 1.22+.
+Requires Git 2.30+. Files for every release are on the
+[releases page](https://github.com/danielfyo/GitContext/releases/latest).
+
+### Windows
+
+| Method | How |
+|---|---|
+| Setup wizard | `gctx_windows_<amd64\|arm64>_setup.exe` |
+| MSI | `gctx_windows_<amd64\|arm64>.msi` |
+| PowerShell | `irm https://raw.githubusercontent.com/danielfyo/GitContext/main/scripts/install.ps1 \| iex` |
+| Scoop | `scoop bucket add gctx https://github.com/danielfyo/GitContext` then `scoop install gctx` |
+| WinGet ¹ | `winget install danielfyo.gctx` |
+| Chocolatey ¹ | `choco install gctx` |
+| Portable | `gctx_windows_<arch>.zip` |
+
+### macOS
+
+| Method | How |
+|---|---|
+| Homebrew | `brew tap danielfyo/gctx https://github.com/danielfyo/GitContext` then `brew install --cask gctx` |
+| Package | `gctx_darwin_universal.pkg` |
+| Script | `curl -fsSL https://raw.githubusercontent.com/danielfyo/GitContext/main/scripts/install.sh \| sh` |
+| Portable | `gctx_darwin_<amd64\|arm64>.tar.gz` |
+
+### Linux
+
+| Method | How |
+|---|---|
+| Debian / Ubuntu | `sudo apt install ./gctx_linux_amd64.deb` |
+| Fedora / RHEL | `sudo dnf install ./gctx_linux_amd64.rpm` |
+| Alpine | `sudo apk add --allow-untrusted ./gctx_linux_amd64.apk` |
+| Arch | `sudo pacman -U ./gctx_linux_amd64.pkg.tar.zst`, or `yay -S gctx-bin` ¹ |
+| Script | `curl -fsSL https://raw.githubusercontent.com/danielfyo/GitContext/main/scripts/install.sh \| sh` |
+| Portable | `gctx_linux_<amd64\|arm64\|386\|armv6>.tar.gz` |
+
+### From source
+
+Requires Go 1.22+.
 
 ```bash
-git clone https://github.com/danielfyo/GitContext && cd GitContext
-go install ./cmd/gctx      # installs into $(go env GOPATH)/bin, which must be in your PATH
+go install github.com/danielfyo/GitContext/cmd/gctx@latest
 ```
+
+¹ Available once the package is accepted by that registry.
+
+The Windows and macOS installers are not code-signed yet, so the system warns before running them.
+
+## Shell integration
 
 Show the context before every prompt by adding one line to your shell:
 
@@ -76,3 +118,18 @@ configuration is used and a warning is shown).
 
 Code, comments, commit messages and pull requests are written in English.
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Releasing
+
+Push a `v*` tag to build and publish a release. Homebrew and Scoop are updated automatically.
+The other registries are published only when their repository secret exists:
+
+| Registry | Secret | Also needed |
+|---|---|---|
+| WinGet | `WINGET_TOKEN` (classic PAT, `public_repo`) | a fork of `microsoft/winget-pkgs` |
+| Chocolatey | `CHOCOLATEY_API_KEY` | a chocolatey.org account; packages are moderated |
+| AUR | `AUR_KEY` (SSH private key) | an AUR account with the public key |
+
+## License
+
+[MIT](LICENSE)
