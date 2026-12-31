@@ -27,6 +27,7 @@ const usage = `gctx: the right identity in every repository
   gctx rm <profile>         delete a profile
   gctx guard on|off         block commit/push with the wrong identity
   gctx init <shell>         integration with zsh, bash, fish or powershell
+  gctx version              show the installed version
 `
 
 var stdin = bufio.NewReader(os.Stdin)
@@ -604,6 +605,8 @@ func run(args []string) error {
 		default:
 			return errors.New("usage: gctx guard on|off")
 		}
+	case "version", "-v", "--version":
+		fmt.Println("gctx " + buildVersion())
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:

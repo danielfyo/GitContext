@@ -1,0 +1,18 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="gctx" Manufacturer="Daniel F Yepes O" Version="$(Version)"
+           UpgradeCode="3C1F9B72-6A5E-4D88-B0E4-91A7C2D35F60" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of gctx is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="gctx">
+        <Component Id="Cli">
+          <File Source="$(Source)\gctx.exe" KeyPath="yes" />
+          <Environment Id="Path" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main">
+      <ComponentRef Id="Cli" />
+    </Feature>
+  </Package>
+</Wix>

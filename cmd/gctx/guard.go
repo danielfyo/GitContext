@@ -28,8 +28,8 @@ func hookScript(name, exe, previous string) string {
 		if name == "pre-push" {
 			args = `guard push "$2"`
 		}
-		q := shellQuote(exe)
-		fmt.Fprintf(&b, "if [ -x %s ]; then\n\t%s %s </dev/null || exit 1\nelse\n\techo 'gctx not found: run \"gctx guard on\" again' >&2\nfi\n", q, q, args)
+		// Package upgrades can move the executable, so fall back to the one in PATH.
+		fmt.Fprintf(&b, "gctx=%s\n[ -x \"$gctx\" ] || gctx=$(command -v gctx)\nif [ -n \"$gctx\" ]; then\n\t\"$gctx\" %s </dev/null || exit 1\nelse\n\techo 'gctx not found: run \"gctx guard on\" again' >&2\nfi\n", shellQuote(exe), args)
 	}
 	if previous != "" {
 		fmt.Fprintf(&b, "hook=%s/%s\n", shellQuote(previous), name)

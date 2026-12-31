@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -152,6 +153,41 @@ func TestGuardBlocksWrongIdentity(t *testing.T) {
 	if out, _ := e.run(e.home, "git", "config", "--global", "core.hooksPath"); out != "" {
 		t.Errorf("hooksPath not restored: %s", out)
 	}
+}
+
+func TestGuardSurvivesMovedExecutable(t *testing.T) {
+	e := newEnv(t)
+	e.profiles()
+	e.must(e.home, "gctx", "guard", "on")
+	dir := e.repo("r")
+	e.must(dir, "gctx", "use", "client")
+	e.must(dir, "git", "config", "user.email", "ana@consulting.test")
+
+	// Simulate an upgrade: the recorded path is gone but gctx is in PATH.
+	hook := filepath.Join(e.home, "gctx", "hooks", "pre-commit")
+	script := hookScript("pre-commit", filepath.ToSlash(filepath.Join(e.home, "gone")), "")
+	if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(e.home, "bin")
+	data, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, filepath.Base(binary)), data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(bin, "gctx")
+	if runtime.GOOS != "windows" {
+		if err := os.Rename(name+".exe", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	e.fails(dir, "commit blocked", "git", "commit", "--allow-empty", "-m", "crossed")
 }
 
 func TestTokensAreNotShown(t *testing.T) {

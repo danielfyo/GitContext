@@ -1,0 +1,129 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  # Pull requests build and test every installer without publishing anything.
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean ${{ github.ref_type != 'tag' && '--snapshot' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archives
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: archives
+          path: archives
+      - name: Install build tools
+        run: |
+          choco install innosetup -y --no-progress
+          dotnet tool install --global wix --version 5.0.2
+      - name: Build setup.exe and MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = $env:VERSION.TrimStart('v')
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($arch in 'amd64', 'arm64') {
+            $source = "$pwd\bin\$arch"
+            Expand-Archive "archives\gctx_windows_$arch.zip" $source
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" "/DArch=$arch" "/DSource=$source" packaging\windows\gctx.iss
+            $wixArch = if ($arch -eq 'amd64') { 'x64' } else { 'arm64' }
+            wix build -arch $wixArch -d "Version=$version" -d "Source=$source" -o "dist\gctx_windows_$arch.msi" packaging\windows\gctx.wxs
+          }
+          Remove-Item dist\*.wixpdb
+      - name: Test installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process dist\gctx_windows_amd64_setup.exe -ArgumentList '/VERYSILENT', '/CURRENTUSER' -Wait
+          & "$env:LOCALAPPDATA\Programs\gctx\gctx.exe" version
+          $msi = Start-Process msiexec -ArgumentList '/i', "$pwd\dist\gctx_windows_amd64.msi", '/qn' -Wait -PassThru
+          if ($msi.ExitCode -ne 0) { throw "msiexec failed: $($msi.ExitCode)" }
+          & "$env:ProgramFiles\gctx\gctx.exe" version
+      - name: Build Chocolatey package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item bin\amd64\gctx.exe, LICENSE packaging\windows\
+          "Built from https://github.com/danielfyo/GitContext at $env:VERSION" | Set-Content packaging\windows\VERIFICATION.txt
+          choco pack packaging\windows\gctx.nuspec --version $env:VERSION.TrimStart('v') --outputdirectory dist
+      - name: Publish
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          gh release upload $env:VERSION (Get-ChildItem dist\*).FullName --clobber
+          if ($env:CHOCOLATEY_API_KEY) {
+            choco push (Get-ChildItem dist\*.nupkg).FullName --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
+          }
+
+  macos:
+    needs: build
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: archives
+          path: archives
+      - name: Build universal pkg
+        run: |
+          mkdir -p amd64 arm64 root dist
+          tar -xzf archives/gctx_darwin_amd64.tar.gz -C amd64
+          tar -xzf archives/gctx_darwin_arm64.tar.gz -C arm64
+          lipo -create -output root/gctx amd64/gctx arm64/gctx
+          pkgbuild --root root --identifier com.github.danielfyo.gctx --version "${VERSION#v}" \
+            --install-location /usr/local/bin dist/gctx_darwin_universal.pkg
+      - name: Test pkg
+        run: |
+          sudo installer -pkg dist/gctx_darwin_universal.pkg -target /
+          /usr/local/bin/gctx version
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$VERSION" dist/*.pkg --clobber

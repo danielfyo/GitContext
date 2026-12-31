@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>gctx</id>
+    <version>0.0.0</version>
+    <title>gctx</title>
+    <authors>Daniel F Yepes O</authors>
+    <projectUrl>https://github.com/danielfyo/GitContext</projectUrl>
+    <licenseUrl>https://github.com/danielfyo/GitContext/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>The right Git identity in every repository.</description>
+    <tags>git cli identity</tags>
+    <dependencies>
+      <dependency id="git" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="gctx.exe" target="tools" />
+    <file src="LICENSE" target="tools\LICENSE.txt" />
+    <file src="VERIFICATION.txt" target="tools" />
+  </files>
+</package>
