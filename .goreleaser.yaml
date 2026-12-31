@@ -73,7 +73,6 @@ winget:
     license: MIT
     homepage: https://github.com/danielfyo/GitContext
     commit_msg_template: "chore: add {{ .PackageIdentifier }} {{ .Version }}"
-    skip_upload: "{{ if .Env.WINGET_TOKEN }}false{{ else }}true{{ end }}"
     repository:
       owner: danielfyo
       name: winget-pkgs
