@@ -122,11 +122,17 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 ## Releasing
 
 Push a `v*` tag to build and publish a release. Homebrew and Scoop are updated automatically.
-The other registries are published only when their repository secret exists:
+WinGet submission requires a fork of `microsoft/winget-pkgs` at `danielfyo/winget-pkgs`
+and a `WINGET_TOKEN` Actions repository secret: use a classic personal access token with
+`public_repo` scope from an account that can push to the fork and submit pull requests.
+Do not share the token in issues or chat. The release checks access to the fork before
+publishing, then GoReleaser opens a WinGet pull request; Microsoft must approve it before
+the package appears in the catalog.
+
+Chocolatey and AUR are published only when their repository secret exists:
 
 | Registry | Secret | Also needed |
 |---|---|---|
-| WinGet | `WINGET_TOKEN` (classic PAT, `public_repo`) | a fork of `microsoft/winget-pkgs` |
 | Chocolatey | `CHOCOLATEY_API_KEY` | a chocolatey.org account; packages are moderated |
 | AUR | `AUR_KEY` (SSH private key) | an AUR account with the public key |
 

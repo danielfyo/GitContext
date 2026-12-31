@@ -19,6 +19,24 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - name: Check WinGet publishing prerequisites
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set the WINGET_TOKEN repository secret before publishing a release."
+            exit 1
+          fi
+          if ! fork=$(gh api repos/danielfyo/winget-pkgs --jq '.fork and .parent.full_name == "microsoft/winget-pkgs" and .permissions.push'); then
+            echo "::error::Cannot access the WinGet fork with WINGET_TOKEN. Check the fork and token permissions."
+            exit 1
+          fi
+          if [[ "$fork" != "true" ]]; then
+            echo "::error::WINGET_TOKEN must have push access to a fork of microsoft/winget-pkgs named danielfyo/winget-pkgs."
+            exit 1
+          fi
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
